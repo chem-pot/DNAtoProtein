@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>전사와 번역 — DNA 게임</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@400;700;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+
+:root {
+  --bg: #0a0e1a;
+  --panel: #111827;
+  --panel2: #1a2236;
+  --border: #1e3a5f;
+  --glow: #00d4ff;
+  --glow2: #7c3aed;
+  --glow3: #10b981;
+  --text: #e2e8f0;
+  --muted: #64748b;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.bg-grid {
+  position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size:40px 40px;
+}
+.container {
+  position:relative; z-index:1;
+  max-width:860px; margin:0 auto;
+  padding:24px 16px 80px;
+}
+.header { text-align:center; padding:20px 0 24px; }
+.header-title {
+  font-family:'Exo 2',sans-serif; font-size:2rem; font-weight:900;
+  background:linear-gradient(90deg,var(--glow),#fff 50%,var(--glow2));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  letter-spacing:-1px;
+}
+.header-sub { color:var(--muted); font-size:0.85rem; margin-top:6px; letter-spacing:1px; text-transform:uppercase; }
+
+/* SCORE */
+.score-row { display:flex; gap:12px; justify-content:center; margin-bottom:24px; flex-wrap:wrap; }
+.score-box { background:var(--panel2); border:1px solid var(--border); border-radius:12px; padding:10px 20px; text-align:center; min-width:90px; }
+.score-box .s-label { font-size:0.72rem; color:var(--muted); margin-bottom:2px; }
+.score-box .s-val { font-family:'Exo 2',sans-serif; font-size:1.4rem; font-weight:900; color:var(--glow); }
+
+/* PROGRESS */
+.progress-wrap { display:flex; align-items:center; justify-content:center; gap:0; margin-bottom:28px; }
+.prog-step { display:flex; flex-direction:column; align-items:center; gap:6px; }
+.prog-dot {
+  width:44px; height:44px; border-radius:50%;
+  border:2px solid var(--border); background:var(--panel);
+  color:var(--muted); display:flex; align-items:center; justify-content:center;
+  font-family:'Exo 2',sans-serif; font-weight:700; font-size:1rem; transition:all 0.4s;
+}
+.prog-dot.active { border-color:var(--glow); color:var(--glow); box-shadow:0 0 16px rgba(0,212,255,0.5); }
+.prog-dot.done { border-color:var(--glow3); background:var(--glow3); color:white; box-shadow:0 0 16px rgba(16,185,129,0.4); }
+.prog-label { font-size:0.72rem; color:var(--muted); white-space:nowrap; }
+.prog-line { width:60px; height:2px; background:var(--border); margin-bottom:20px; transition:background 0.4s; }
+.prog-line.done { background:var(--glow3); }
+
+/* CARD */
+.game-card {
+  background:var(--panel); border:1px solid var(--border); border-radius:20px;
+  padding:28px; margin-bottom:16px; position:relative; overflow:hidden;
+}
+.game-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,transparent,var(--glow),transparent); opacity:0.6;
+}
+.card-title {
+  font-family:'Exo 2',sans-serif; font-size:1rem; font-weight:700;
+  color:var(--glow); letter-spacing:1px; text-transform:uppercase; margin-bottom:4px;
+}
+.card-desc { font-size:0.85rem; color:var(--muted); margin-bottom:20px; line-height:1.7; }
+
+/* BASE CHIP */
+.base-chip {
+  width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  font-family:'Exo 2',sans-serif; font-weight:900; font-size:1rem; color:white;
+  transition:transform 0.15s,box-shadow 0.15s; flex-shrink:0;
+}
+.base-chip.A { background:linear-gradient(135deg,#ef4444,#dc2626); box-shadow:0 4px 12px rgba(239,68,68,0.4); }
+.base-chip.T { background:linear-gradient(135deg,#3b82f6,#2563eb); box-shadow:0 4px 12px rgba(59,130,246,0.4); }
+.base-chip.G { background:linear-gradient(135deg,#22c55e,#16a34a); box-shadow:0 4px 12px rgba(34,197,94,0.4); }
+.base-chip.C { background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 4px 12px rgba(245,158,11,0.4); }
+.base-chip.U { background:linear-gradient(135deg,#a855f7,#7c3aed); box-shadow:0 4px 12px rgba(168,85,247,0.4); }
+.base-chip.empty { background:var(--panel); border:2px dashed #334155; color:#334155; box-shadow:none; }
+.base-chip.glow-correct { box-shadow:0 0 16px rgba(16,185,129,0.9) !important; transform:translateY(-3px) scale(1.06); }
+.base-chip.ring { box-shadow:0 0 0 3px var(--glow),0 4px 12px rgba(0,212,255,0.3) !important; }
+.base-chip.shake { animation:chipShake 0.4s; }
+@keyframes chipShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+/* DNA SCENE */
+.dna-scene {
+  background:var(--panel2); border-radius:16px; padding:22px;
+  border:1px solid var(--border); margin-bottom:20px; overflow-x:auto;
+}
+.dna-strand-wrap { display:flex; flex-direction:column; gap:0; min-width:max-content; }
+.dna-row { display:flex; align-items:center; gap:6px; padding:3px 0; }
+.dna-label { font-family:'Exo 2',sans-serif; font-size:0.75rem; font-weight:700; color:var(--muted); min-width:120px; letter-spacing:0.5px; }
+.dna-bond-row { display:flex; gap:6px; padding:2px 0 2px 126px; }
+.dna-bond { width:42px; text-align:center; font-size:0.75rem; color:var(--border); font-family:monospace; }
+
+/* TEMPLATE BUTTONS */
+.template-btns { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+.template-btn {
+  flex:1; min-width:220px; background:var(--panel2);
+  border:2px solid var(--border); border-radius:16px; padding:18px 20px;
+  cursor:pointer; transition:all 0.25s; text-align:left; color:var(--text);
+  font-family:'Noto Sans KR',sans-serif;
+}
+.template-btn:hover { border-color:var(--glow); background:rgba(0,212,255,0.05); }
+.template-btn.selected { border-color:var(--glow); background:rgba(0,212,255,0.08); box-shadow:0 0 20px rgba(0,212,255,0.2); }
+.template-btn.correct { border-color:var(--glow3); background:rgba(16,185,129,0.1); box-shadow:0 0 20px rgba(16,185,129,0.3); }
+.template-btn.wrong { border-color:#ef4444; background:rgba(239,68,68,0.08); }
+.template-btn .tb-num { font-size:0.75rem; color:var(--glow); font-weight:700; margin-bottom:6px; font-family:'Exo 2',sans-serif; letter-spacing:1px; }
+.template-btn .tb-seq { font-family:'Exo 2',monospace; font-size:0.95rem; color:var(--text); letter-spacing:2px; margin-bottom:4px; }
+.template-btn .tb-dir { font-size:0.75rem; color:var(--muted); }
+
+/* mRNA HINT */
+.mrna-hint-bar {
+  background:rgba(0,212,255,0.05); border:1px solid rgba(0,212,255,0.2);
+  border-radius:12px; padding:12px 16px; margin-bottom:18px;
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.mrna-hint-label { font-size:0.78rem; font-family:'Exo 2',sans-serif; color:var(--glow); font-weight:700; letter-spacing:1px; min-width:80px; }
+
+/* PALETTE */
+.base-palette { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-bottom:20px; }
+.palette-btn {
+  width:58px; height:58px; border-radius:12px; border:none;
+  font-family:'Exo 2',sans-serif; font-weight:900; font-size:1.2rem; color:white;
+  cursor:pointer; transition:all 0.15s;
+}
+.palette-btn:hover { transform:translateY(-4px) scale(1.05); }
+.palette-btn:active { transform:scale(0.95); }
+.palette-btn.A { background:linear-gradient(135deg,#ef4444,#dc2626); box-shadow:0 6px 16px rgba(239,68,68,0.5); }
+.palette-btn.U { background:linear-gradient(135deg,#a855f7,#7c3aed); box-shadow:0 6px 16px rgba(168,85,247,0.5); }
+.palette-btn.G { background:linear-gradient(135deg,#22c55e,#16a34a); box-shadow:0 6px 16px rgba(34,197,94,0.5); }
+.palette-btn.C { background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 6px 16px rgba(245,158,11,0.5); }
+.palette-btn.del { background:linear-gradient(135deg,#475569,#334155); box-shadow:0 6px 16px rgba(71,85,105,0.4); font-size:0.9rem; }
+
+.fill-pointer { display:flex; gap:8px; align-items:center; justify-content:center; margin-bottom:10px; }
+.fill-arrow { font-size:1.4rem; color:var(--glow); animation:bounce 0.8s ease-in-out infinite; }
+@keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(5px)} }
+.fill-label { font-size:0.82rem; color:var(--glow); font-family:'Exo 2',sans-serif; letter-spacing:1px; }
+
+/* CODON TABLE */
+.codon-table-wrap { background:var(--panel2); border-radius:14px; padding:16px; border:1px solid var(--border); margin-bottom:20px; }
+.codon-table-title { font-size:0.8rem; font-family:'Exo 2',sans-serif; color:var(--glow); letter-spacing:1px; font-weight:700; margin-bottom:12px; text-transform:uppercase; }
+.codon-table-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:6px; }
+.codon-row-item {
+  display:flex; align-items:center; gap:8px; background:var(--panel); border-radius:8px;
+  padding:7px 10px; border:1px solid var(--border); transition:all 0.2s;
+}
+.codon-row-item.hl { border-color:var(--glow); background:rgba(0,212,255,0.08); box-shadow:0 0 10px rgba(0,212,255,0.2); }
+.cri-cod { font-family:'Exo 2',monospace; font-weight:700; color:var(--glow); font-size:0.88rem; letter-spacing:1px; }
+.cri-arrow { color:var(--muted); font-size:0.8rem; }
+.cri-aa { color:var(--text); font-size:0.8rem; }
+
+/* SPOTLIGHT */
+.codon-spotlight {
+  background:var(--panel2); border:1px solid rgba(0,212,255,0.3); border-radius:16px;
+  padding:20px; margin-bottom:20px; text-align:center;
+}
+.spotlight-label { font-size:0.78rem; color:var(--muted); margin-bottom:8px; font-family:'Exo 2',sans-serif; letter-spacing:1px; }
+.spotlight-codon { display:inline-flex; gap:8px; align-items:center; justify-content:center; margin-bottom:8px; }
+.spotlight-codon .base-chip { width:52px; height:52px; font-size:1.2rem; border-radius:12px; }
+
+/* AA OPTIONS */
+.aa-options { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:16px; }
+.aa-btn {
+  padding:10px 18px; border-radius:10px; border:1px solid var(--border);
+  background:var(--panel2); color:var(--text); font-family:'Noto Sans KR',sans-serif;
+  font-size:0.88rem; font-weight:700; cursor:pointer; transition:all 0.2s;
+}
+.aa-btn:hover { border-color:var(--glow); color:var(--glow); background:rgba(0,212,255,0.06); transform:translateY(-2px); }
+.aa-btn.correct { border-color:var(--glow3); background:rgba(16,185,129,0.15); color:var(--glow3); box-shadow:0 0 12px rgba(16,185,129,0.3); pointer-events:none; }
+.aa-btn.wrong { border-color:#ef4444; background:rgba(239,68,68,0.1); color:#ef4444; animation:chipShake 0.4s; }
+.aa-btn:disabled { opacity:0.4; pointer-events:none; }
+
+/* PROTEIN CHAIN */
+.protein-chain {
+  display:flex; flex-wrap:wrap; gap:0; align-items:center;
+  min-height:52px; padding:12px; background:var(--panel2);
+  border-radius:12px; border:1px solid var(--border); margin-bottom:16px;
+}
+.protein-chain-label { font-size:0.75rem; color:var(--muted); font-family:'Exo 2',sans-serif; letter-spacing:1px; margin-bottom:6px; width:100%; }
+.aa-bubble {
+  background:linear-gradient(135deg,rgba(124,58,237,0.5),rgba(0,212,255,0.3));
+  border:1px solid var(--glow2); border-radius:20px; padding:6px 14px;
+  font-size:0.8rem; font-weight:700; color:#e2e8f0; white-space:nowrap;
+  animation:popIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes popIn { from{transform:scale(0) translateY(-10px);opacity:0} to{transform:scale(1);opacity:1} }
+.aa-link { color:var(--muted); padding:0 4px; font-size:1rem; }
+.aa-pending { font-size:0.8rem; color:var(--muted); padding:6px 10px; border:1px dashed #334155; border-radius:20px; }
+
+/* FEEDBACK */
+.feedback-bar {
+  border-radius:12px; padding:12px 16px; font-size:0.87rem; line-height:1.6;
+  margin-top:12px; display:none; animation:fadeSlide 0.3s ease;
+}
+.feedback-bar.show { display:block; }
+@keyframes fadeSlide { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+.feedback-bar.ok { background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; }
+.feedback-bar.fail { background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; }
+
+/* NEXT BTN */
+.next-btn {
+  display:inline-flex; align-items:center; gap:8px; padding:14px 28px;
+  border-radius:12px; border:none; background:linear-gradient(135deg,var(--glow),#0096b3);
+  color:var(--bg); font-family:'Exo 2',sans-serif; font-weight:700; font-size:1rem;
+  cursor:pointer; transition:all 0.2s; margin-top:16px;
+  box-shadow:0 4px 20px rgba(0,212,255,0.4);
+}
+.next-btn:hover { transform:translateY(-2px); box-shadow:0 8px 28px rgba(0,212,255,0.5); }
+.next-btn:disabled { opacity:0.3; pointer-events:none; }
+
+/* SECTION */
+.game-section { display:none; }
+.game-section.active { display:block; }
+
+/* RESULT */
+.result-wrap { text-align:center; padding:20px 0; }
+.result-glow {
+  font-family:'Exo 2',sans-serif; font-size:3.5rem; font-weight:900;
+  background:linear-gradient(90deg,var(--glow3),var(--glow));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; margin-bottom:8px;
+}
+.result-msg { color:var(--muted); font-size:1rem; margin-bottom:24px; line-height:1.8; }
+.result-grid { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:20px 0; }
+.result-box { background:var(--panel2); border:1px solid var(--border); border-radius:14px; padding:14px 24px; min-width:100px; text-align:center; }
+.result-box .rb-label { font-size:0.75rem; color:var(--muted); margin-bottom:4px; }
+.result-box .rb-val { font-family:'Exo 2',sans-serif; font-size:1.3rem; font-weight:900; }
+
+/* COMBO */
+.combo-flash {
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(0);
+  font-family:'Exo 2',sans-serif; font-size:2rem; font-weight:900;
+  color:var(--glow3); text-shadow:0 0 30px rgba(16,185,129,0.8);
+  pointer-events:none; z-index:100; opacity:0; letter-spacing:2px;
+}
+.combo-flash.show { animation:comboAnim 1s forwards; }
+@keyframes comboAnim { 0%{transform:translate(-50%,-50%) scale(0.5);opacity:1} 40%{transform:translate(-50%,-60%) scale(1.2);opacity:1} 100%{transform:translate(-50%,-80%) scale(1);opacity:0} }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="combo-flash" id="comboFlash">PERFECT!</div>
+
+<div class="container">
+  <div class="header">
+    <div class="header-title">🧬 DNA → RNA → 단백질</div>
+    <div class="header-sub">전사와 번역 인터랙티브 게임 | 통합과학 1</div>
+  </div>
+
+  <div class="score-row">
+    <div class="score-box"><div class="s-label">SCORE</div><div class="s-val" id="totalScore">0</div></div>
+    <div class="score-box"><div class="s-label">STAGE</div><div class="s-val" id="stageDisp">1 / 3</div></div>
+    <div class="score-box"><div class="s-label">COMBO</div><div class="s-val" id="comboDisp">×0</div></div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="prog-step">
+      <div class="prog-dot active" id="pdot1">1</div>
+      <div class="prog-label">전사</div>
+    </div>
+    <div class="prog-line" id="pline1"></div>
+    <div class="prog-step">
+      <div class="prog-dot" id="pdot2">2</div>
+      <div class="prog-label">주형가닥 선택</div>
+    </div>
+    <div class="prog-line" id="pline2"></div>
+    <div class="prog-step">
+      <div class="prog-dot" id="pdot3">3</div>
+      <div class="prog-label">번역</div>
+    </div>
+  </div>
+
+  <!-- STAGE 1 (전사: 염기 채우기) -->
+  <div class="game-section active" id="stage1">
+    <div class="game-card">
+      <div class="card-title">🔬 STAGE 1 — mRNA 전사 (상보적 결합)</div>
+      <div class="card-desc">주형 가닥을 읽어 mRNA를 합성하세요.<br><strong style="color:var(--glow)">A→U, T→A, G→C, C→G</strong> 규칙으로 염기를 하나씩 선택하세요!</div>
+      <div class="dna-scene" id="s2-scene"></div>
+      <div class="fill-pointer" id="fill-pointer-wrap">
+        <span class="fill-arrow">▼</span>
+        <span class="fill-label" id="fill-label-txt">첫 번째 염기를 선택하세요</span>
+      </div>
+      <div class="base-palette">
+        <button class="palette-btn A" onclick="fillBase('A')">A</button>
+        <button class="palette-btn U" onclick="fillBase('U')">U</button>
+        <button class="palette-btn G" onclick="fillBase('G')">G</button>
+        <button class="palette-btn C" onclick="fillBase('C')">C</button>
+        <button class="palette-btn del" onclick="deleteBase()">⌫</button>
+      </div>
+      <div class="feedback-bar" id="fb2"></div>
+      <button class="next-btn" id="btn-to-s3" disabled onclick="goStage2()">STAGE 2 진행 →</button>
+    </div>
+  </div>
+
+  <!-- STAGE 2 (주형가닥 선택) -->
+  <div class="game-section" id="stage2">
+    <div class="game-card">
+      <div class="card-title">⚡ STAGE 2 — 주형(Template) 가닥 찾기</div>
+      <div class="card-desc">아래 DNA 이중가닥과 합성된 mRNA 서열을 비교해서,<br>전사에 사용된 <strong style="color:var(--glow)">주형 가닥</strong>을 선택하세요. mRNA와 상보적인 가닥이 주형입니다!</div>
+      <div class="dna-scene" id="s1-dna-scene"></div>
+      <div class="mrna-hint-bar" id="s1-mrna-bar"></div>
+      <div style="font-size:0.88rem;color:var(--muted);margin-bottom:12px;">어느 가닥이 주형가닥으로 사용되었나요?</div>
+      <div class="template-btns" id="s1-template-btns"></div>
+      <div class="feedback-bar" id="fb1"></div>
+      <button class="next-btn" id="btn-to-s2" disabled onclick="goStage3()">STAGE 3 진행 →</button>
+    </div>
+  </div>
+
+  <!-- STAGE 3 -->
+  <div class="game-section" id="stage3">
+    <div class="game-card">
+      <div class="card-title">💊 STAGE 3 — 번역 (코돈 → 아미노산)</div>
+      <div class="card-desc">mRNA 코돈을 코돈 참고표에서 찾아 해당 <strong style="color:var(--glow)">아미노산</strong>을 선택하세요!</div>
+      <div class="codon-table-wrap">
+        <div class="codon-table-title">📖 코돈 참고표</div>
+        <div class="codon-table-grid" id="s3-codon-table"></div>
+      </div>
+      <div class="dna-scene" id="s3-mrna-scene" style="margin-bottom:16px;"></div>
+      <div class="codon-spotlight" id="s3-spotlight"></div>
+      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:10px;font-family:'Exo 2',sans-serif;letter-spacing:1px;">▶ 아미노산 선택</div>
+      <div class="aa-options" id="s3-aa-options"></div>
+      <div class="protein-chain" id="s3-protein-chain">
+        <div class="protein-chain-label">🧪 합성 중인 폴리펩타이드 체인</div>
+        <div class="aa-pending">아미노산을 선택하면 여기에 추가됩니다...</div>
+      </div>
+      <div class="feedback-bar" id="fb3"></div>
+      <button class="next-btn" id="btn-result" disabled onclick="showResult()">결과 보기 🏆</button>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="game-section" id="stageResult">
+    <div class="game-card">
+      <div class="result-wrap" id="resultContent"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== QUESTION BANK =====
+const QS = [
+  {
+    strand1:['T','A','C','G','A','T','C','G'], dir1:"3′→5′",
+    strand2:['A','T','G','C','T','A','G','C'], dir2:"5′→3′",
+    templateIs:1,
+    mRNA:['A','U','G','C','U','A','G','C'],
+    realCodons:['AUG','CUA'],
+  },
+  {
+    strand1:['A','T','G','G','A','T','C','T'], dir1:"5′→3′",
+    strand2:['T','A','C','C','T','A','G','A'], dir2:"3′→5′",
+    templateIs:2,
+    mRNA:['A','U','G','G','A','U','C','U'],
+    realCodons:['AUG','GAU'],
+  },
+  {
+    strand1:['T','A','C','C','C','T','A','A'], dir1:"3′→5′",
+    strand2:['A','T','G','G','G','A','T','T'], dir2:"5′→3′",
+    templateIs:1,
+    mRNA:['A','U','G','G','G','A','U','U'],
+    realCodons:['AUG','GGA'],
+  },
+  {
+    strand1:['A','T','G','A','A','G','C','C'], dir1:"5′→3′",
+    strand2:['T','A','C','T','T','C','G','G'], dir2:"3′→5′",
+    templateIs:2,
+    mRNA:['A','U','G','A','A','G','C','C'],
+    realCodons:['AUG','AAG'],
+  },
+];
+
+const CODON_AA = {
+  'AUG':'메티오닌(Met)',
+  'UUU':'페닐알라닌(Phe)','UUC':'페닐알라닌(Phe)',
+  'UUA':'류신(Leu)','UUG':'류신(Leu)','CUU':'류신(Leu)','CUA':'류신(Leu)','CUG':'류신(Leu)',
+  'AUU':'아이소류신(Ile)','AUC':'아이소류신(Ile)',
+  'GUU':'발린(Val)','GUC':'발린(Val)','GUA':'발린(Val)','GUG':'발린(Val)',
+  'UCU':'세린(Ser)','UCC':'세린(Ser)','AGU':'세린(Ser)','AGC':'세린(Ser)',
+  'CCU':'프롤린(Pro)','CCC':'프롤린(Pro)',
+  'ACU':'트레오닌(Thr)','ACC':'트레오닌(Thr)',
+  'GCU':'알라닌(Ala)','GCC':'알라닌(Ala)',
+  'UAU':'타이로신(Tyr)','UAC':'타이로신(Tyr)',
+  'CAU':'히스티딘(His)','CAC':'히스티딘(His)',
+  'CAA':'글루타민(Gln)','CAG':'글루타민(Gln)',
+  'AAU':'아스파라긴(Asn)','AAC':'아스파라긴(Asn)',
+  'AAA':'라이신(Lys)','AAG':'라이신(Lys)',
+  'GAU':'아스파르트산(Asp)','GAC':'아스파르트산(Asp)',
+  'GAA':'글루탐산(Glu)','GAG':'글루탐산(Glu)',
+  'UGG':'트립토판(Trp)',
+  'GGU':'글라이신(Gly)','GGA':'글라이신(Gly)','GGC':'글라이신(Gly)',
+  'UAA':'종결(Stop)','UAG':'종결(Stop)','UGA':'종결(Stop)',
+};
+
+let G = { qIdx:0, score:0, combo:0, s1done:false, s2input:[], s2pos:0, s3idx:0, s3aas:[] };
+const Q = () => QS[G.qIdx];
+const dnaToRNA = b => ({A:'U',T:'A',G:'C',C:'G'}[b]||'?');
+
+function chip(b, id, extra) {
+  return `<div class="base-chip ${b}${extra?' '+extra:''}"${id?` id="${id}"`:''}>${b}</div>`;
+}
+
+function addScore(pts) {
+  G.score += pts; G.combo++;
+  document.getElementById('totalScore').textContent = G.score;
+  document.getElementById('comboDisp').textContent = '×'+G.combo;
+  if (G.combo >= 3) {
+    const el = document.getElementById('comboFlash');
+    el.textContent = 'COMBO ×'+G.combo+'!';
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+}
+function resetCombo() { G.combo=0; document.getElementById('comboDisp').textContent='×0'; }
+
+// ===== STAGE 1 (전사: 염기 채우기) =====
+function initStage1() {
+  const q = Q(); G.s2input=[]; G.s2pos=0;
+  const tStrand = q.templateIs===1?q.strand1:q.strand2;
+  const tDir = q.templateIs===1?q.dir1:q.dir2;
+  document.getElementById('btn-to-s3').disabled=true;
+  document.getElementById('fb2').className='feedback-bar';
+
+  const tChips = tStrand.map((b,i)=>chip(b,`t2-${i}`)).join('');
+  const bonds = tStrand.map(()=>'<div class="dna-bond">|</div>').join('');
+  const slots = tStrand.map((_,i)=>`<div class="base-chip empty" id="m2-${i}">?</div>`).join('');
+  document.getElementById('s2-scene').innerHTML = `
+    <div class="dna-strand-wrap">
+      <div class="dna-row"><span class="dna-label">주형가닥 (${tDir})</span>${tChips}</div>
+      <div class="dna-bond-row">${bonds}</div>
+      <div class="dna-row"><span class="dna-label">mRNA (5′→3′)</span>${slots}</div>
+    </div>`;
+  updatePointer();
+}
+
+// ===== STAGE 2 (주형가닥 선택) =====
+function goStage2() {
+  setStage('stage2',2); G.s1done=false;
+  document.getElementById('btn-to-s2').disabled=true;
+  document.getElementById('fb1').className='feedback-bar';
+  const q = Q();
+
+  const s1 = q.strand1.map((b,i)=>chip(b,`s1a-${i}`)).join('');
+  const s2 = q.strand2.map((b,i)=>chip(b,`s1b-${i}`)).join('');
+  const bonds = q.strand1.map(()=>'<div class="dna-bond">⋮⋮⋮</div>').join('');
+  document.getElementById('s1-dna-scene').innerHTML = `
+    <div class="dna-strand-wrap">
+      <div class="dna-row"><span class="dna-label">가닥 1 (${q.dir1})</span>${s1}</div>
+      <div class="dna-bond-row">${bonds}</div>
+      <div class="dna-row"><span class="dna-label">가닥 2 (${q.dir2})</span>${s2}</div>
+    </div>`;
+
+  const mChips = G.s2input.map(b=>chip(b)).join('');
+  document.getElementById('s1-mrna-bar').innerHTML =
+    `<span class="mrna-hint-label">mRNA</span>${mChips}<span style="font-size:0.75rem;color:var(--muted);margin-left:6px;">5′ → 3′</span>`;
+
+  document.getElementById('s1-template-btns').innerHTML = `
+    <button class="template-btn" id="tbtn1" onclick="selectTemplate(1)">
+      <div class="tb-num">▶ 가닥 1</div>
+      <div class="tb-seq">${q.strand1.join(' ')}</div>
+      <div class="tb-dir">${q.dir1}</div>
+    </button>
+    <button class="template-btn" id="tbtn2" onclick="selectTemplate(2)">
+      <div class="tb-num">▶ 가닥 2</div>
+      <div class="tb-seq">${q.strand2.join(' ')}</div>
+      <div class="tb-dir">${q.dir2}</div>
+    </button>`;
+}
+
+function updatePointer() {
+  const q = Q();
+  const tStrand = q.templateIs===1?q.strand1:q.strand2;
+  const pos = G.s2pos;
+  tStrand.forEach((_,i)=>{ const el=document.getElementById(`t2-${i}`); if(el){ el.classList.toggle('ring',i===pos); } });
+  const lbl = document.getElementById('fill-label-txt');
+  if (pos < tStrand.length) lbl.textContent = `${pos+1}번째 염기 선택 (주형: ${tStrand[pos]})`;
+  else document.getElementById('fill-pointer-wrap').innerHTML='<span style="color:var(--glow3);font-size:1rem;">✅ mRNA 합성 완료!</span>';
+}
+
+function fillBase(base) {
+  const q = Q();
+  const tStrand = q.templateIs===1?q.strand1:q.strand2;
+  if (G.s2pos >= tStrand.length) return;
+  const correct = dnaToRNA(tStrand[G.s2pos]);
+  const cell = document.getElementById(`m2-${G.s2pos}`);
+  const fb = document.getElementById('fb2');
+  if (base===correct) {
+    cell.className=`base-chip ${base} glow-correct`; cell.textContent=base;
+    G.s2input.push(base); G.s2pos++; addScore(10);
+    fb.className='feedback-bar show ok';
+    fb.innerHTML=`✅ <strong>${tStrand[G.s2pos-1]}</strong> → <strong>${base}</strong> 상보적 결합 정확!`;
+    setTimeout(()=>{ if(cell){ cell.classList.remove('glow-correct'); } }, 700);
+    if (G.s2pos===tStrand.length) {
+      fb.innerHTML=`🎉 <strong>mRNA 완성!</strong> 합성된 mRNA: <strong style="font-family:monospace;letter-spacing:2px;">${G.s2input.join('')}</strong>`;
+      document.getElementById('btn-to-s3').disabled=false;
+    }
+    updatePointer();
+  } else {
+    cell.classList.add('shake'); resetCombo();
+    setTimeout(()=>cell.classList.remove('shake'),500);
+    fb.className='feedback-bar show fail';
+    fb.innerHTML=`❌ 주형 염기 <strong>${tStrand[G.s2pos]}</strong>의 RNA 상보 염기는 <strong>${correct}</strong>입니다.`;
+  }
+}
+
+function deleteBase() {
+  if (G.s2pos<=0) return;
+  const prev = G.s2pos-1;
+  const cell = document.getElementById(`m2-${prev}`);
+  cell.className='base-chip empty'; cell.textContent='?';
+  G.s2input.pop(); G.s2pos--;
+  updatePointer();
+  document.getElementById('btn-to-s3').disabled=true;
+}
+
+function selectTemplate(n) {
+  if (G.s1done) return;
+  const q = Q();
+  document.getElementById('tbtn1').className='template-btn';
+  document.getElementById('tbtn2').className='template-btn';
+  document.getElementById(`tbtn${n}`).classList.add('selected');
+  const fb = document.getElementById('fb1');
+  if (n === q.templateIs) {
+    document.getElementById(`tbtn${n}`).className='template-btn correct';
+    fb.className='feedback-bar show ok';
+    fb.innerHTML=`✅ <strong>정답!</strong> ${n}번 가닥(${q['dir'+n]})이 주형가닥입니다.<br>RNA 중합효소는 주형가닥을 3′→5′ 방향으로 읽으며 mRNA를 5′→3′으로 합성해요.`;
+    G.s1done=true; addScore(50);
+    document.getElementById('btn-to-s2').disabled=false;
+    const strand = n===1?q.strand1:q.strand2;
+    strand.forEach((_,i)=>{ const el=document.getElementById(`s1${n===1?'a':'b'}-${i}`); if(el) el.classList.add('ring'); });
+  } else {
+    document.getElementById(`tbtn${n}`).classList.add('wrong');
+    resetCombo();
+    fb.className='feedback-bar show fail';
+    fb.innerHTML=`❌ 틀렸습니다. mRNA 서열과 각 가닥을 비교해보세요.<br>주형가닥과 mRNA는 상보적(A↔U, T↔A, G↔C, C↔G) 관계입니다.`;
+  }
+}
+
+// ===== STAGE 3 진입 (stage2 완료 후) =====
+function goStage3() {
+  setStage('stage3',3); G.s3idx=0; G.s3aas=[];
+  document.getElementById('btn-result').disabled=true;
+  document.getElementById('fb3').className='feedback-bar';
+
+  // mRNA display
+  const mChips = G.s2input.map((b,i)=>chip(b,`s3m-${i}`)).join('');
+  document.getElementById('s3-mrna-scene').innerHTML = `
+    <div class="dna-strand-wrap"><div class="dna-row">
+      <span class="dna-label">mRNA (5′→3′)</span>${mChips}
+    </div></div>`;
+
+  // codon table
+  const q = Q();
+  const shown = buildCodonSet(q.realCodons);
+  document.getElementById('s3-codon-table').innerHTML = shown.map(([c,a])=>
+    `<div class="codon-row-item" id="ctref-${c}">
+      <span class="cri-cod">${c}</span><span class="cri-arrow">→</span><span class="cri-aa">${a}</span>
+    </div>`).join('');
+
+  // protein chain reset
+  document.getElementById('s3-protein-chain').innerHTML=
+    '<div class="protein-chain-label">🧪 합성 중인 폴리펩타이드 체인</div><div class="aa-pending">아미노산을 선택하면 여기에 추가됩니다...</div>';
+
+  renderSpotlight();
+}
+
+function buildCodonSet(codons) {
+  const result = codons.filter(c=>CODON_AA[c]).map(c=>[c,CODON_AA[c]]);
+  const used = new Set(result.map(([c])=>c));
+  const extras = Object.entries(CODON_AA)
+    .filter(([c,a])=>!used.has(c)&&!a.includes('Stop'))
+    .filter((v,i,a)=>a.findIndex(x=>x[1]===v[1])===i)
+    .sort(()=>Math.random()-0.5).slice(0,8);
+  return [...result,...extras].sort(()=>Math.random()-0.5);
+}
+
+function renderSpotlight() {
+  const q = Q();
+  const codons = q.realCodons;
+  const idx = G.s3idx;
+  // unhighlight mRNA
+  G.s2input.forEach((_,i)=>{ const el=document.getElementById(`s3m-${i}`); if(el) el.classList.remove('ring'); });
+  // unhighlight table
+  document.querySelectorAll('.codon-row-item').forEach(el=>el.classList.remove('hl'));
+
+  if (idx>=codons.length) {
+    document.getElementById('s3-spotlight').innerHTML=
+      '<div style="color:var(--glow3);font-family:\'Exo 2\',sans-serif;font-weight:700;font-size:1.1rem;">🎉 번역 완료! 폴리펩타이드 체인 완성!</div>';
+    document.getElementById('s3-aa-options').innerHTML='';
+    document.getElementById('btn-result').disabled=false;
+    return;
+  }
+
+  const codon = codons[idx];
+  // highlight mRNA bases
+  const start = idx*3;
+  for(let i=start;i<start+3&&i<G.s2input.length;i++){
+    const el=document.getElementById(`s3m-${i}`); if(el) el.classList.add('ring');
+  }
+
+  // spotlight
+  const chips = codon.split('').map(b=>chip(b)).join('');
+  document.getElementById('s3-spotlight').innerHTML=`
+    <div class="spotlight-label">현재 코돈 (${idx+1}번째 / ${codons.length}개)</div>
+    <div class="spotlight-codon">${chips}</div>
+    <div style="font-size:0.82rem;color:var(--muted);">${codon} = ?</div>`;
+
+  // aa choices
+  const correctAA = CODON_AA[codon]||'?';
+  const dist = Object.values(CODON_AA)
+    .filter(a=>a!==correctAA&&!a.includes('Stop'))
+    .filter((v,i,arr)=>arr.indexOf(v)===i)
+    .sort(()=>Math.random()-0.5).slice(0,5);
+  const choices = [correctAA,...dist].sort(()=>Math.random()-0.5);
+  document.getElementById('s3-aa-options').innerHTML = choices.map(aa=>
+    `<button class="aa-btn" onclick="selectAA('${aa}','${codon}')">${aa}</button>`).join('');
+}
+
+function selectAA(selected, codon) {
+  const correct = CODON_AA[codon];
+  const fb = document.getElementById('fb3');
+  if (selected===correct) {
+    G.s3aas.push(correct); addScore(30);
+    fb.className='feedback-bar show ok';
+    fb.innerHTML=`✅ <strong>${codon}</strong> → <strong>${correct}</strong> 정확!`;
+    document.querySelectorAll('.aa-btn').forEach(btn=>{
+      if(btn.textContent===selected) btn.classList.add('correct');
+      btn.disabled=true;
+    });
+    updateChain();
+    G.s3idx++;
+    setTimeout(renderSpotlight, 900);
+  } else {
+    resetCombo();
+    document.querySelectorAll('.aa-btn').forEach(btn=>{ if(btn.textContent===selected) btn.classList.add('wrong'); });
+    setTimeout(()=>document.querySelectorAll('.aa-btn').forEach(btn=>btn.classList.remove('wrong')),800);
+    fb.className='feedback-bar show fail';
+    fb.innerHTML=`❌ 코돈 <strong>${codon}</strong>의 아미노산은 <strong>${correct}</strong>입니다. 코돈 참고표를 다시 확인하세요!`;
+  }
+}
+
+function updateChain() {
+  const chain = document.getElementById('s3-protein-chain');
+  let html = '<div class="protein-chain-label">🧪 합성 중인 폴리펩타이드 체인</div>';
+  G.s3aas.forEach((aa,i)=>{
+    if(i>0) html+='<span class="aa-link">—</span>';
+    html+=`<div class="aa-bubble">${aa}</div>`;
+  });
+  if(!G.s3aas.length) html+='<div class="aa-pending">아미노산을 선택하면 여기에 추가됩니다...</div>';
+  chain.innerHTML=html;
+}
+
+// ===== RESULT =====
+function showResult() {
+  setStage('stageResult',4);
+  const pct = Math.round(G.score/300*100);
+  let emoji, msg;
+  if(pct>=90){emoji='🏆';msg='완벽합니다! DNA→RNA→단백질 전 과정을 정확히 이해했어요.';}
+  else if(pct>=70){emoji='🌟';msg='훌륭해요! 핵심 개념을 잘 파악했습니다.';}
+  else if(pct>=50){emoji='📚';msg='기초는 탄탄해요! 상보적 결합 규칙을 다시 복습해봐요.';}
+  else{emoji='💪';msg='차근차근 다시 도전해봐요. 전사·번역 원리부터 시작!';}
+  document.getElementById('resultContent').innerHTML=`
+    <div style="font-size:3.5rem;margin-bottom:8px;">${emoji}</div>
+    <div class="result-glow">${G.score}점</div>
+    <div class="result-msg">${msg}</div>
+    <div class="result-grid">
+      <div class="result-box"><div class="rb-label">STAGE 1</div><div class="rb-val" style="color:#a78bfa;">전사</div></div>
+      <div class="result-box"><div class="rb-label">STAGE 2</div><div class="rb-val" style="color:#22d3ee;">주형가닥</div></div>
+      <div class="result-box"><div class="rb-label">STAGE 3</div><div class="rb-val" style="color:#34d399;">번역</div></div>
+    </div>
+    <div style="color:var(--muted);font-size:0.9rem;margin-bottom:20px;">최고 콤보: ×${G.combo}</div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <button class="next-btn" onclick="nextQ()">다음 문제 →</button>
+      <button class="next-btn" style="background:linear-gradient(135deg,#7c3aed,#5b21b6);box-shadow:0 4px 20px rgba(124,58,237,0.4);" onclick="restartAll()">처음부터</button>
+    </div>`;
+}
+
+// ===== NAV =====
+function setStage(id,n){
+  document.querySelectorAll('.game-section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('stageDisp').textContent=Math.min(n,3)+' / 3';
+  for(let i=1;i<=3;i++){
+    const d=document.getElementById(`pdot${i}`);
+    d.className='prog-dot'; d.textContent=i;
+    if(i<n){d.classList.add('done');d.textContent='✓';}
+    if(i===n) d.classList.add('active');
+  }
+  for(let i=1;i<=2;i++){
+    document.getElementById(`pline${i}`).className='prog-line'+(i<n?' done':'');
+  }
+}
+
+function nextQ(){
+  G.qIdx=(G.qIdx+1)%QS.length; resetG(); setStage('stage1',1); initStage1();
+}
+function restartAll(){
+  G.qIdx=0; resetG(); setStage('stage1',1); initStage1();
+}
+function resetG(){
+  G.score=0; G.combo=0; G.s1done=false; G.s2input=[]; G.s2pos=0; G.s3idx=0; G.s3aas=[];
+  document.getElementById('totalScore').textContent='0';
+  document.getElementById('comboDisp').textContent='×0';
+}
+
+initStage1();
+</script>
+</body>
+</html>
